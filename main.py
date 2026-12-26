@@ -16,6 +16,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from setup_core import normalize_channel_name, role_permission_flags, build_channel_overwrites, acquire_setup_lock
+
 logging.basicConfig(level=os.getenv('LOG_LEVEL','INFO').upper(), format='%(asctime)s %(levelname)s %(name)s: %(message)s')
 log=logging.getLogger('server-studio')
 TOKEN=os.getenv('DISCORD_TOKEN')
@@ -56,9 +58,7 @@ def parse_color(raw:str)->discord.Colour:
 
 
 def safe_channel_name(raw:str)->str:
-    value=raw.strip().lower().replace(' ','-')
-    value=re.sub(r'[^a-z0-9_-]','',value)
-    return value[:90]
+    return normalize_channel_name(raw)
 
 @dataclass
 class SetupConfig:
@@ -108,8 +108,14 @@ class ChannelsModal(discord.ui.Modal,title='Custom channels'):
     channels=discord.ui.TextInput(label='Extra text channels, comma-separated',max_length=400,required=False,placeholder='memes, introductions, clips')
     def __init__(self,wizard): super().__init__(); self.wizard=wizard
     async def on_submit(self,interaction):
-        self.wizard.config.custom_channels=clean_names(str(self.channels),limit=10)
-        await self.wizard.refresh(interaction,'Extra channels saved.')
+        raw_names=clean_names(str(self.channels),limit=10)
+        normalized=[safe_channel_name(x) for x in raw_names]
+        accepted=[x for x in normalized if x]
+        rejected=[x for x,n in zip(raw_names,normalized) if not n]
+        self.wizard.config.custom_channels=list(dict.fromkeys(accepted))
+        note='Extra channels saved.'
+        if rejected: note += ' Could not use: '+', '.join(rejected)
+        await self.wizard.refresh(interaction,note)
 
 class ColorModal(discord.ui.Modal,title='Theme color'):
     color=discord.ui.TextInput(label='HEX color',default='#5865F2',max_length=7)
@@ -121,10 +127,13 @@ class ColorModal(discord.ui.Modal,title='Theme color'):
         self.wizard.config.color_hex=str(self.color).strip()
         await self.wizard.refresh(interaction,'Theme color saved for newly created roles.')
 
+# Prevents duplicate setup runs in this bot process; a multi-instance deployment needs a shared distributed lock.
+GUILD_SETUP_LOCKS:dict[int,asyncio.Lock]={}
+
 class SetupWizard(discord.ui.View):
     def __init__(self,owner_id:int,guild_id:int):
         super().__init__(timeout=840)
-        self.owner_id=owner_id; self.guild_id=guild_id; self.config=SetupConfig(); self.message=None
+        self.owner_id=owner_id; self.guild_id=guild_id; self.config=SetupConfig(); self.message=None; self.building=False
         self.add_item(StyleSelect(self))
     async def interaction_check(self,interaction):
         if interaction.user.id!=self.owner_id:
@@ -157,25 +166,44 @@ class SetupWizard(discord.ui.View):
     async def color_btn(self,interaction,button): await interaction.response.send_modal(ColorModal(self))
     @discord.ui.button(label='Build server',emoji='🚀',style=discord.ButtonStyle.success,row=2)
     async def build_btn(self,interaction,button):
+        if self.building:
+            await interaction.response.send_message('Setup is already running. Please wait.',ephemeral=True); return
+        self.building=True
+        button.disabled=True
         guild=interaction.guild
         if guild is None or guild.id!=self.guild_id:
+            self.building=False; button.disabled=False
             await interaction.response.send_message('Wrong server.',ephemeral=True); return
         if not interaction.user.guild_permissions.manage_guild:
+            self.building=False; button.disabled=False
             await interaction.response.send_message('You need Manage Server to run setup.',ephemeral=True); return
         me=guild.me
         if me is None or not me.guild_permissions.manage_channels or not me.guild_permissions.manage_roles:
+            self.building=False; button.disabled=False
             await interaction.response.send_message('Bot needs Manage Channels and Manage Roles. Move its role above roles it must manage.',ephemeral=True); return
         if self.config.server_name and self.config.server_name!=guild.name and not me.guild_permissions.manage_guild:
+            self.building=False; button.disabled=False
             await interaction.response.send_message('To rename the server, grant the bot Manage Server, or clear the name field.',ephemeral=True); return
-        await interaction.response.defer(ephemeral=True,thinking=True)
+        lock=await acquire_setup_lock(GUILD_SETUP_LOCKS,guild.id)
+        if lock is None:
+            self.building=False; button.disabled=False
+            await interaction.response.send_message('Another setup is already running in this server.',ephemeral=True); return
         try:
+            await interaction.response.defer(ephemeral=True,thinking=True)
             result=await apply_setup(guild,self.config)
             self.stop()
             for child in self.children: child.disabled=True
             await interaction.edit_original_response(content='🎉 **Server setup complete!**\n'+result,view=self)
         except Exception as exc:
+            self.building=False
+            button.disabled=False
             log.exception('Setup failed for guild %s',guild.id)
-            await interaction.followup.send(f'⚠️ Setup failed and rollback was attempted. Check bot logs. `{type(exc).__name__}`',ephemeral=True)
+            if interaction.response.is_done():
+                await interaction.followup.send(f'⚠️ Setup failed and rollback was attempted. Check bot logs. `{type(exc).__name__}`',ephemeral=True)
+            else:
+                await interaction.response.send_message(f'⚠️ Setup failed. `{type(exc).__name__}`',ephemeral=True)
+        finally:
+            lock.release()
     @discord.ui.button(label='Cancel',emoji='✖️',style=discord.ButtonStyle.danger,row=2)
     async def cancel_btn(self,interaction,button):
         self.stop(); await interaction.response.edit_message(content='Setup cancelled. No changes were made.',view=None)
@@ -192,11 +220,9 @@ async def apply_setup(guild:discord.Guild,config:SetupConfig)->str:
         for name in names:
             role=existing_roles.get(name.casefold())
             if role is None:
-                key=name.casefold()
-                perms=discord.Permissions.none()
-                if key=='admin': perms=discord.Permissions(manage_channels=True,manage_roles=True,manage_messages=True,moderate_members=True,view_audit_log=True)
-                elif key in {'moderator','mod'}: perms=discord.Permissions(manage_messages=True,moderate_members=True,view_audit_log=True)
-                role=await guild.create_role(name=name,colour=color,permissions=perms,reason='Server Studio setup')
+                # These are channel-access labels, not privileged Discord permission roles.
+                # This avoids attempting to grant permissions the bot itself may not hold.
+                role=await guild.create_role(name=name,colour=color,permissions=discord.Permissions(**{flag: True for flag in role_permission_flags(name)}),reason='Server Studio setup')
                 made_roles.append(role)
             role_map[name.casefold()]=role
         staff_roles=[role_map[k] for k in ('admin','moderator') if k in role_map]
@@ -212,25 +238,17 @@ async def apply_setup(guild:discord.Guild,config:SetupConfig)->str:
                 voice=raw_name in VOICE_NAMES
                 name=raw_name if voice else safe_channel_name(raw_name)
                 if not name: continue
-                existing=(category.voice_channels if voice else category.text_channels)
                 all_matching=(guild.voice_channels if voice else guild.text_channels)
                 matched=next((c for c in all_matching if c.name.casefold()==name.casefold()),None)
-                overwrites=None
-                if name.casefold() in STAFF_NAMES:
-                    overwrites={everyone:discord.PermissionOverwrite(view_channel=False)}
-                    for role in staff_roles:
-                        overwrites[role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
-                    if guild.me:
-                        overwrites[guild.me]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
-                elif name.casefold() in {'rules','announcements'}:
-                    overwrites={everyone:discord.PermissionOverwrite(view_channel=True,send_messages=False,read_message_history=True)}
-                    if guild.me:
-                        overwrites[guild.me]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
+                overwrites=build_channel_overwrites(
+                    matched.overwrites if matched is not None else {},
+                    everyone, staff_roles, guild.me, name, discord.PermissionOverwrite
+                ) if name.casefold() in STAFF_NAMES or name.casefold() in {'rules','announcements'} else None
                 if matched is not None:
-                    # Existing channels are reused, but security-sensitive permissions are normalized.
-                    if overwrites is not None:
+                    # Merge only builder-owned ACL flags; all unrelated overwrites survive.
+                    if overwrites is not None and overwrites != matched.overwrites:
                         old_overwrites.append((matched,dict(matched.overwrites)))
-                        await matched.edit(overwrites=overwrites,reason='Server Studio permission hardening')
+                        await matched.edit(overwrites=overwrites,reason='Server Studio safe permission merge')
                     continue
                 if voice:
                     channel=await guild.create_voice_channel(name,category=category,overwrites=overwrites,reason='Server Studio setup')

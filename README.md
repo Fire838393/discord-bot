@@ -8,8 +8,8 @@ Build a clean Discord server in **three steps**: choose a style, customize the e
 - Seven starter styles: Gaming, Community, Anime, Roleplay, Business, Study and Custom.
 - Customize server name, role names, HEX role color and extra text channels.
 - Reuses matching categories/channels instead of blindly duplicating them.
-- Staff channels are private by default; Admin and Moderator roles are included.
-- Rules and announcements are read-only for @everyone; welcome/rules/announcement starter posts are created in new channels.
+- Staff channels are private by default; Admin and Moderator are neutral access roles (no elevated server permissions).
+- Rules and announcements are read-only for @everyone; Admin/Moderator roles can publish. Existing private channels remain private.
 - Best-effort rollback removes only resources created by the failed run.
 - `.env` is loaded automatically; slash commands sync once at startup.
 
@@ -35,11 +35,11 @@ Build a clean Discord server in **three steps**: choose a style, customize the e
 
 ## Safety and behavior
 - The bot does not create new Discord servers. A human creates the server and invites the bot.
-- The bot does not delete or overwrite existing channels/roles. Matching channels are reused. Matching existing staff/rules/announcement channels have their relevant permissions normalized. Other existing channels are left unchanged.
+- The bot does not delete/recreate existing channels or modify existing role permissions. Matching channels are reused. On existing staff/rules/announcement channels, it merges only the specific access flags it owns and preserves all unrelated permission overwrites. Existing private rules/announcements remain private.
 - Rollback is best-effort: Discord/network failures can also prevent cleanup. Check logs and remove any leftovers manually.
-- Admin is a role with selected management permissions, **not** Discord's all-powerful Administrator permission.
+- Admin and Moderator are **channel-access labels only**; they do not grant Discord server-management permissions. This avoids trying to grant privileges the bot may not possess. Manage Channels and Manage Roles are required by the bot to create channels and roles.
 - Created roles are not automatically assigned to members. Assign them in Server Settings → Roles.
-- Custom channels are additional text channels in the selected template's main discussion category.
+- Custom channels are additional text channels in the selected template's main discussion category. Unicode names, including Hebrew and Arabic, are supported.
 - Role color is applied to newly created roles; existing role colors are left unchanged.
 - Wizard controls expire after 14 minutes and are disabled in the message. Drafts are not persisted across restarts.
 
@@ -47,7 +47,7 @@ Build a clean Discord server in **three steps**: choose a style, customize the e
 A web dashboard, persistent wizard drafts, ticket system, full moderation suite, member role auto-assignment and backup/restore are not implemented in this release. Do not assume these features exist.
 
 ## Tests
-Run `python -m unittest discover -s tests -v`. Tests cover configuration/layout helpers and static safety invariants; they do not replace a live Discord test server.
+Run `python -m unittest discover -s tests -v`. Tests exercise the real `apply_setup` coroutine against mocked Discord guild/channel objects, including role permission payloads, private-channel ACL preservation, staff publishing, Hebrew channel creation, repeated setup idempotency and rollback. The guild lock is tested for duplicate concurrent starts. These tests do not replace a live Discord API test server.
 
 ## License
 MIT — see [LICENSE](LICENSE).
