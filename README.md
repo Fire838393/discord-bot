@@ -1,52 +1,51 @@
-# Discord Server Builder Bot
+# Discord Server Builder
 
-An open-source project exploring automated Discord server setup and administration.
+A Python Discord bot that creates a starter layout **inside a server where it has been invited**. This is an initial working version, not a full autonomous server-hosting product.
 
-## Project vision
+## Features
 
-The goal is to help users configure a Discord server from scratch based on their preferences, reducing repetitive setup work. Planned areas include:
+- /setup — create a Community, Gaming, or Study layout.
+- /templates — list the available layouts.
+- /status — check bot availability and gateway latency.
+- Creates starter categories, text/voice channels, and basic roles.
+- Keeps matching existing categories and channels instead of recreating them.
+- Restricts /setup to members with Manage Server permission.
+- Does not grant Administrator permission to generated roles.
 
-- Creating and organizing categories and channels
-- Setting up roles and permission structures
-- Applying reusable server templates
-- Supporting routine server administration and configuration
+> **Discord limitation:** a bot cannot create a brand-new Discord server on behalf of a user. A human creates the server, invites the bot, and then runs /setup.
 
-These are project goals, not a claim that every feature is currently implemented.
+## Quick start
 
-## Current status
+Requirements: Python 3.11 or newer and a Discord application/bot.
 
-**Work in progress — not ready for production use.**
+1. Clone this repository.
+2. Create a virtual environment: python -m venv .venv
+3. Activate it (Windows: .venv\Scripts\activate; macOS/Linux: source .venv/bin/activate).
+4. Install packages: pip install -r requirements.txt
+5. Copy .env.example to .env and set DISCORD_TOKEN.
+6. Enable the bot's applications.commands scope and invite it with the permissions below.
+7. Start it: python main.py
+8. In Discord, run /templates, then /setup.
 
-The repository currently contains only a minimal Python entry point and dependency declarations. The automated server-building functionality described in the project vision has not yet been implemented in this repository.
+Never commit .env or share your bot token. If a token is exposed, reset it in the Discord Developer Portal immediately.
 
-## Tech stack
+## Required Discord permissions
 
-- Python
-- discord.py
-- Flask
+The bot needs Manage Channels and Manage Roles. The person running /setup needs Manage Server. Place the bot's highest role above the roles it must manage. Do not grant Administrator unless separately justified.
 
-See [requirements.txt](requirements.txt) for the current dependency declarations.
+## Hosting
 
-## Getting started
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for free and paid 24/7 options, exact run commands, environment variables, and operational trade-offs.
 
-There is no runnable bot implementation yet. Setup instructions will be added when the application code and configuration flow are in place.
+## Configuration
 
-## Planned development
+- DISCORD_TOKEN — required bot token, stored as a secret in your host.
+- LOG_LEVEL — optional logging level; defaults to INFO.
 
-1. Implement a secure Discord bot entry point and configuration handling.
-2. Add user-driven server setup flows.
-3. Implement channel, category, role, and permission management.
-4. Add validation, error handling, and safe permission defaults.
-5. Add tests and deployment documentation.
+## Current scope and limitations
+
+This initial implementation creates starter layouts only. It does not yet provide a web dashboard, custom user-defined templates, ticketing, moderation automations, backups, or arbitrary role/member management. Discord API rate limits and the bot's role hierarchy still apply.
 
 ## Contributing
 
-Contributions and suggestions are welcome. Please open an issue to discuss substantial changes before submitting a pull request.
-
-## Security
-
-Never commit Discord bot tokens, API keys, or other secrets. Use environment variables and keep local secret files out of version control.
-
-## License
-
-No open-source license has been selected for this repository yet. Until a license is added, the default copyright rules apply and reuse should not be assumed to be permitted.
+Issues and pull requests are welcome. Please test changes in a private test server before using them in a community server.

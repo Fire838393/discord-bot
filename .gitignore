@@ -1,29 +1,14 @@
-# Python bytecode
 __pycache__/
 *.py[cod]
-*$py.class
-
-# Virtual environments
 .venv/
 venv/
-env/
-
-# Environment variables and secrets
 .env
 .env.*
 !.env.example
-*.pem
-*.key
-
-# Test and tooling caches
+*.log
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-.coverage
-htmlcov/
-
-# Editor and operating-system files
+.DS_Store
 .vscode/
 .idea/
-.DS_Store
-Thumbs.db
