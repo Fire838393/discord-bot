@@ -1,48 +1,56 @@
-# Discord Server Builder
+# ✨ Server Studio — Discord Server Builder
 
-An interactive Discord server setup bot written in Python with discord.py.
+Build a clean Discord server in **three steps**: choose a style, customize the essentials, and create.
 
-## Start here
+[⭐ Star this project on GitHub](https://github.com/Fire838393/discord-bot) · [Report a bug](https://github.com/Fire838393/discord-bot/issues)
 
-1. Create your Discord server yourself (Discord bots cannot create brand-new servers).
-2. Create a bot in the Discord Developer Portal and invite it with the \`bot\` and \`applications.commands\` scopes.
-3. Grant **Manage Channels** and **Manage Roles**. The person running setup needs **Manage Server**. Put the bot role above the roles it must manage.
-4. Install Python 3.11+, then run:
-   \`\`\`bash
+## Features
+- Seven starter styles: Gaming, Community, Anime, Roleplay, Business, Study and Custom.
+- Customize server name, role names, HEX role color and extra text channels.
+- Reuses matching categories/channels instead of blindly duplicating them.
+- Staff channels are private by default; Admin and Moderator roles are included.
+- Rules and announcements are read-only for @everyone; welcome/rules/announcement starter posts are created in new channels.
+- Best-effort rollback removes only resources created by the failed run.
+- `.env` is loaded automatically; slash commands sync once at startup.
+
+## Quick start
+1. Create your Discord server (Discord bots cannot create servers).
+2. Create an application/bot in the [Discord Developer Portal](https://discord.com/developers/applications).
+3. Invite it with `bot` and `applications.commands` scopes. Grant **Manage Channels** and **Manage Roles**. Add **Manage Server** only if you want the bot to rename the server. Move the bot role above roles it needs to manage.
+4. Use Python 3.11 or newer:
+   ```bash
    python -m venv .venv
-   # Windows: .venv\\Scripts\\activate
    # macOS/Linux: source .venv/bin/activate
+   # Windows: .venv\Scripts\activate
    pip install -r requirements.txt
-   \`\`\`
-5. Set \`DISCORD_TOKEN\` as an environment variable (or copy \`.env.example\` to \`.env\` and load it with your preferred environment loader).
-6. Start with \`python main.py\`.
-7. In your server, run \`/start\`, choose a style, customize name/roles/color, then press **Build server**.
-
-## Interactive setup
-
-- \`/start\` opens a private wizard for the member who launched it.
-- Styles: Gaming, Community, Anime, Roleplay, Business, Study, Custom starter.
-- Customize server name, role names and a HEX theme color.
-- Review the summary before building.
-- Creates missing categories, channels and roles. Matching existing names are preserved.
-- The bot never deletes existing channels or roles.
+   cp .env.example .env
+   ```
+5. Put your bot token in `.env` as `DISCORD_TOKEN=...`. Never commit `.env`.
+6. Run `python main.py`, then use `/start` in your server.
 
 ## Commands
+- `/start` — three-step setup wizard. Requires Manage Server for the user.
+- `/templates` — list styles.
+- `/status` — connection status.
 
-- \`/start\` — open the interactive setup wizard.
-- \`/templates\` — show available styles.
-- \`/status\` — check bot connectivity.
+## Safety and behavior
+- The bot does not create new Discord servers. A human creates the server and invites the bot.
+- The bot does not delete or overwrite existing channels/roles. Matching channels are reused. Existing channels are **not retroactively permission-hardened** by this first-pass builder; review their permissions manually.
+- Rollback is best-effort: Discord/network failures can also prevent cleanup. Check logs and remove any leftovers manually.
+- Admin is a role with selected management permissions, **not** Discord's all-powerful Administrator permission.
+- Created roles are not automatically assigned to members. Assign them in Server Settings → Roles.
+- Custom channels are additional text channels in the selected template's main discussion category.
+- Role color is applied to newly created roles; existing role colors are left unchanged.
+- Wizard controls expire after 15 minutes and are disabled in the message. Drafts are not persisted across restarts.
 
-## Important limitations
+## Not included yet
+A web dashboard, persistent wizard drafts, ticket system, full moderation suite, member role auto-assignment and backup/restore are not implemented in this release. Do not assume these features exist.
 
-This is an initial interactive builder, not the complete "everything" platform yet. The wizard session is held in memory and expires after 10 minutes; restarting the bot ends active setup sessions. It does not yet include persistent drafts, per-channel permission editor, arbitrary channel builder, web dashboard, ticket system, onboarding automation, backup/restore, or moderation suite.
+## Tests
+Run `python -m unittest discover -s tests -v`. Tests cover configuration/layout helpers and static safety invariants; they do not replace a live Discord test server.
 
-The bot can rename the server only if it has Manage Server. It cannot create a new Discord server. It can only build inside a server where a human invited it.
-
-## Security
-
-Never publish your bot token or commit \`.env\`. If exposed, reset it immediately in the Developer Portal. Grant only the permissions needed. Test in a private server first.
+## License
+MIT — see [LICENSE](LICENSE).
 
 ## Hosting
-
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for free best-effort and paid always-on hosting options.
+This is a long-running Gateway bot and must be hosted by you. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). A free host is not a guaranteed 24/7 host.
