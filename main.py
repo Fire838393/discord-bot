@@ -123,7 +123,7 @@ class ColorModal(discord.ui.Modal,title='Theme color'):
 
 class SetupWizard(discord.ui.View):
     def __init__(self,owner_id:int,guild_id:int):
-        super().__init__(timeout=900)
+        super().__init__(timeout=840)
         self.owner_id=owner_id; self.guild_id=guild_id; self.config=SetupConfig(); self.message=None
         self.add_item(StyleSelect(self))
     async def interaction_check(self,interaction):

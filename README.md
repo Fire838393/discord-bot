@@ -41,7 +41,7 @@ Build a clean Discord server in **three steps**: choose a style, customize the e
 - Created roles are not automatically assigned to members. Assign them in Server Settings → Roles.
 - Custom channels are additional text channels in the selected template's main discussion category.
 - Role color is applied to newly created roles; existing role colors are left unchanged.
-- Wizard controls expire after 15 minutes and are disabled in the message. Drafts are not persisted across restarts.
+- Wizard controls expire after 14 minutes and are disabled in the message. Drafts are not persisted across restarts.
 
 ## Not included yet
 A web dashboard, persistent wizard drafts, ticket system, full moderation suite, member role auto-assignment and backup/restore are not implemented in this release. Do not assume these features exist.

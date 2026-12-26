@@ -11,6 +11,8 @@ class SourceSafetyTests(unittest.TestCase):
     def test_dotenv_is_loaded_before_token_read(self):
         text=SOURCE.read_text()
         self.assertLess(text.index('load_dotenv('),text.index("TOKEN=os.getenv('DISCORD_TOKEN')"))
+    def test_ephemeral_wizard_expires_before_token_limit(self):
+        self.assertIn('super().__init__(timeout=840)',SOURCE.read_text())
     def test_slash_sync_is_not_in_on_ready(self):
         ready=next(n for n in TREE.body if isinstance(n,ast.AsyncFunctionDef) and n.name=='on_ready')
         self.assertFalse(any(isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr=='sync' for n in ast.walk(ready)))
