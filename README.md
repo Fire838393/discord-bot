@@ -16,7 +16,7 @@ Build a clean Discord server in **three steps**: choose a style, customize the e
 ## Quick start
 1. Create your Discord server (Discord bots cannot create servers).
 2. Create an application/bot in the [Discord Developer Portal](https://discord.com/developers/applications).
-3. Invite it with `bot` and `applications.commands` scopes. Grant **Manage Channels** and **Manage Roles**. Add **Manage Server** only if you want the bot to rename the server. Move the bot role above roles it needs to manage.
+3. Invite it with `bot` and `applications.commands` scopes. Grant **Manage Channels** and **Manage Roles**. Add **Manage Server** only if you want the bot to rename the server.
 4. Use Python 3.11 or newer:
    ```bash
    python -m venv .venv
