@@ -183,7 +183,7 @@ class SetupWizard(discord.ui.View):
 async def apply_setup(guild:discord.Guild,config:SetupConfig)->str:
     """Create only missing resources; on failure delete only resources made in this run."""
     color=parse_color(config.color_hex)
-    made_roles=[]; made_categories=[]; made_channels=[]
+    made_roles=[]; made_categories=[]; made_channels=[]; old_overwrites=[]
     old_guild_name=guild.name; renamed=False
     try:
         existing_roles={r.name.casefold():r for r in guild.roles}
@@ -214,7 +214,7 @@ async def apply_setup(guild:discord.Guild,config:SetupConfig)->str:
                 if not name: continue
                 existing=(category.voice_channels if voice else category.text_channels)
                 all_matching=(guild.voice_channels if voice else guild.text_channels)
-                if any(c.name.casefold()==name.casefold() for c in all_matching): continue
+                matched=next((c for c in all_matching if c.name.casefold()==name.casefold()),None)
                 overwrites=None
                 if name.casefold() in STAFF_NAMES:
                     overwrites={everyone:discord.PermissionOverwrite(view_channel=False)}
@@ -226,6 +226,12 @@ async def apply_setup(guild:discord.Guild,config:SetupConfig)->str:
                     overwrites={everyone:discord.PermissionOverwrite(view_channel=True,send_messages=False,read_message_history=True)}
                     if guild.me:
                         overwrites[guild.me]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
+                if matched is not None:
+                    # Existing channels are reused, but security-sensitive permissions are normalized.
+                    if overwrites is not None:
+                        old_overwrites.append((matched,dict(matched.overwrites)))
+                        await matched.edit(overwrites=overwrites,reason='Server Studio permission hardening')
+                    continue
                 if voice:
                     channel=await guild.create_voice_channel(name,category=category,overwrites=overwrites,reason='Server Studio setup')
                 else:
@@ -242,6 +248,10 @@ async def apply_setup(guild:discord.Guild,config:SetupConfig)->str:
         return (f'Created **{len(made_categories)}** categories, **{len(made_channels)}** channels and **{len(made_roles)}** roles.\n'
                 f'Server renamed: **{"Yes" if renamed else "No"}**. Existing matching resources were reused.')
     except Exception:
+        # Restore permission changes on pre-existing channels before removing new resources.
+        for channel,previous in reversed(old_overwrites):
+            try: await channel.edit(overwrites=previous,reason='Server Studio rollback')
+            except discord.HTTPException: log.exception('Rollback could not restore channel permissions for %s',channel.id)
         # Reverse dependency order; never delete pre-existing resources.
         for channel in reversed(made_channels):
             try: await channel.delete(reason='Server Studio rollback after failed setup')

@@ -21,6 +21,10 @@ class SourceSafetyTests(unittest.TestCase):
         self.assertIn('overwrites[guild.me]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)',text)
     def test_channel_deduplication_is_guild_wide(self):
         self.assertIn('all_matching=(guild.voice_channels if voice else guild.text_channels)',SOURCE.read_text())
+    def test_existing_sensitive_channels_are_hardened(self):
+        text=SOURCE.read_text()
+        self.assertIn('await matched.edit(overwrites=overwrites',text)
+        self.assertIn('old_overwrites.append((matched,dict(matched.overwrites)))',text)
     def test_transaction_cleanup_present(self):
         text=SOURCE.read_text()
         self.assertIn('Server Studio rollback after failed setup',text)

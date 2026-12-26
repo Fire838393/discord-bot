@@ -35,7 +35,7 @@ Build a clean Discord server in **three steps**: choose a style, customize the e
 
 ## Safety and behavior
 - The bot does not create new Discord servers. A human creates the server and invites the bot.
-- The bot does not delete or overwrite existing channels/roles. Matching channels are reused. Existing channels are **not retroactively permission-hardened** by this first-pass builder; review their permissions manually.
+- The bot does not delete or overwrite existing channels/roles. Matching channels are reused. Matching existing staff/rules/announcement channels have their relevant permissions normalized. Other existing channels are left unchanged.
 - Rollback is best-effort: Discord/network failures can also prevent cleanup. Check logs and remove any leftovers manually.
 - Admin is a role with selected management permissions, **not** Discord's all-powerful Administrator permission.
 - Created roles are not automatically assigned to members. Assign them in Server Settings → Roles.
